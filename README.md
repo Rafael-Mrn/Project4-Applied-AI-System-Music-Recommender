@@ -11,23 +11,55 @@ Your goal is to:
 - Evaluate what your system gets right and wrong
 - Reflect on how this mirrors real world AI recommenders
 
-Replace this paragraph with your own summary of what your version does.
+My version is a small, content-based music recommender. It represents each song
+by its attributes (genre, mood, energy, tempo, acousticness, and more) and a
+listener as a compact taste profile, then scores every song by how closely its
+attributes match that profile — rewarding songs near the user's preference rather
+than just high or low values. Songs are ranked by score and the top matches are
+returned, each with a plain-language explanation of why it was picked. The goal
+is a transparent, interpretable simulation of how real recommenders turn data
+into predictions, so I can experiment with the scoring rule and see exactly what
+the system gets right and wrong.
 
 ---
 
 ## How The System Works
 
-Explain your design in plain language.
+Real-world platforms like Spotify and YouTube predict what you'll love next by
+blending two ideas: collaborative filtering (learning from the behavior of
+millions of other users) and content-based filtering (matching the attributes of a song to a profile of what you already enjoy). At their scale this runs on deep neural networks over listening history, raw audio, text, and context like time of day. My version is a small, transparent slice of the content-based half by scoring each song purely on how closely its own attributes
+match a single user's stated taste. I prioritize interpretability over
+accuracy — every recommendation can be explained in one sentence — and I use a
+weighted, closeness-based scoring rule that rewards songs near the user's
+preference rather than songs with simply higher or lower values.
 
-Some prompts to answer:
+**Features each `Song` uses:** `genre`, `mood`, `energy`, `tempo_bpm`,
+`acousticness`, plus `valence` and `danceability` as tie-breakers. (`id`,
+`title`, and `artist` are carried for identity/display but not scored.)
 
-- What features does each `Song` use in your system
-  - For example: genre, mood, energy, tempo
-- What information does your `UserProfile` store
-- How does your `Recommender` compute a score for each song
-- How do you choose which songs to recommend
+**What the `UserProfile` stores:** `favorite_genre`, `favorite_mood`,
+`target_energy`, and `likes_acoustic` — a compact description of the listener's
+taste that the scorer compares each song against.
 
-You can include a simple diagram or bullet list if helpful.
+**How the `Recommender` computes a score (Scoring Rule):** each feature is turned
+into a closeness value in `[0, 1]`, where `1` is a perfect match. Numeric
+features use `1 − |song_value − target|` (tempo is normalized to 0–1 first, and
+its target is the *previous* song, so recommendations keep a steady pace).
+Categorical features match by lookup — mood is exact-match, and genre uses a
+small **genre-map** so near genres (e.g. `pop` ≈ `indie pop`) score partial
+credit instead of zero. These sub-scores are combined in a weighted sum whose
+weights sum to `1.0`, so the final score is a clean 0–1 "fit":
+
+```
+Score = 0.32·mood + 0.26·genre + 0.20·energy + 0.14·acousticness + 0.08·tempo
+```
+
+Mood carries the most weight, then genre, energy, acousticness, and tempo last.
+
+**How songs are chosen (Ranking Rule):** every song is scored, the list is sorted
+by score (highest first), ties are broken using `valence`/`danceability`
+closeness, and the top `k` are returned. Scoring measures one song; ranking turns
+those scores into an ordered list — we need both to make a recommendation.
 
 ---
 
