@@ -9,3 +9,13 @@ id,title,artist,genre,mood,energy,tempo_bpm,valence,danceability,acousticness
 8,Night Drive Loop,Neon Echo,synthwave,moody,0.75,110,0.49,0.73,0.22
 9,Focus Flow,LoRoom,lofi,focused,0.40,80,0.59,0.60,0.78
 10,Rooftop Lights,Indigo Parade,indie pop,happy,0.76,124,0.81,0.82,0.35
+11,Golden Hour Grind,Cypher Lane,hip hop,confident,0.72,95,0.68,0.85,0.12
+12,Neon Pulse,Voltage Kids,edm,euphoric,0.95,128,0.80,0.90,0.03
+13,Moonlit Sonata Redux,Aria Vale,classical,melancholy,0.30,66,0.35,0.20,0.95
+14,Dusty Backroads,Hollow Pines,country,nostalgic,0.55,100,0.62,0.55,0.68
+15,Island Time,Coral Sound,reggae,carefree,0.50,92,0.78,0.70,0.40
+16,Iron Veins,Blacksmith Row,metal,aggressive,0.98,160,0.30,0.45,0.02
+17,Velvet Whisper,Sable Moon,r&b,romantic,0.45,85,0.66,0.68,0.35
+18,Paper Boats,Willow Creek,folk,wistful,0.38,96,0.52,0.42,0.82
+19,Midnight Blues,Deacon Gray,blues,soulful,0.48,74,0.40,0.50,0.60
+20,Groove Machine,Funk Factory,funk,playful,0.80,112,0.85,0.92,0.15
