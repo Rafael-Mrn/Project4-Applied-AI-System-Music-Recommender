@@ -100,15 +100,44 @@ You can add more tests in `tests/test_recommender.py`.
 
 ## Sample Recommendation Output
 
-Paste a sample of your recommender's output here as a text block so a reader can see what it produces:
+Below is real output from `python -m src.main` for a "lofi study / chill"
+listener. Notice the genre-map at work: `ambient` and `jazz` score partial
+credit as near-neighbors of `lofi`, so they rank above unrelated genres.
+
+Taste profile used:
+
+```python
+{
+    "favorite_genre": "lofi",
+    "favorite_mood": "chill",
+    "target_energy": 0.40,
+    "target_acousticness": 0.85,
+    "target_valence": 0.60,
+    "target_danceability": 0.55,
+}
+```
+
+Output:
 
 ```
-# e.g.:
-# User profile: genre=indie, mood=chill, energy=low
-# Recommendations:
-#   1. ...
-#   2. ...
-#   3. ...
+Loaded songs: 20
+
+Top recommendations:
+
+Library Rain - Score: 0.99
+Because: Matches your mood (chill); Same genre you like (lofi); Energy 0.35 is very close to your target 0.4; Acousticness 0.86 is very close to your target 0.85
+
+Midnight Coding - Score: 0.97
+Because: Matches your mood (chill); Same genre you like (lofi); Energy 0.42 is very close to your target 0.4; Acousticness 0.71 is very close to your target 0.85
+
+Spacewalk Thoughts - Score: 0.82
+Because: Matches your mood (chill); Similar genre (ambient ~ lofi); Energy 0.28 is very close to your target 0.4; Acousticness 0.92 is very close to your target 0.85
+
+Focus Flow - Score: 0.64
+Because: Different mood (focused, you like chill); Same genre you like (lofi); Energy 0.4 is very close to your target 0.4; Acousticness 0.78 is very close to your target 0.85
+
+Coffee Shop Stories - Score: 0.50
+Because: Different mood (relaxed, you like chill); Similar genre (jazz ~ lofi); Energy 0.37 is very close to your target 0.4; Acousticness 0.89 is very close to your target 0.85
 ```
 
 **Screenshot or video** *(optional)*: <!-- Insert a screenshot or demo video link here -->
