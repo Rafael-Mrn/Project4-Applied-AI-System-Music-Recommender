@@ -281,15 +281,32 @@ rescales the scores.
 
 ## Limitations and Risks
 
-Summarize some limitations of your recommender.
+This is a small, content-based simulation, so it has real limits. The
+[model card](model_card.md) goes deeper; here are the main ones:
 
-Examples:
+- **Tiny catalog (20 songs).** Most genres have only one song, so results run out
+  fast. A user with a niche taste quickly gets filled with weaker matches.
+- **Uneven data creates a filter bubble.** Energy values cluster low and high
+  with a gap between 0.55 and 0.72, so a "moderate energy" listener is never
+  close to any song. Common moods like `chill` appear on several songs while most
+  moods appear on just one, so rare-mood users are underserved. (See the
+  adversarial experiments above.)
+- **Content-based only — no discovery.** It recommends songs similar to what you
+  already like. It never learns from other listeners, so it can't surprise you
+  with something new (no collaborative filtering).
+- **It ignores meaning.** There are no lyrics, language, or artist context — only
+  numeric attributes and genre/mood labels.
+- **Weights can hide a bad match.** Because mood, genre, and energy carry most of
+  the weight, a song can win on those and quietly ignore a low-weight feature
+  like acousticness (e.g. the "acoustic metal" experiment above).
+- **Exact-match mood is brittle.** Mood must match the label exactly. There's no
+  sense that `chill` and `relaxed` are close, so a near-miss scores zero on a
+  feature worth 32% of the score.
+- **Labels are trusted blindly.** If a song's genre, mood, or feature values are
+  wrong or biased in the CSV, the recommendations inherit that error.
 
-- It only works on a tiny catalog
-- It does not understand lyrics or language
-- It might over favor one genre or mood
-
-You will go deeper on this in your model card.
+**Risk:** at real scale, a system like this can trap listeners in a narrow loop
+of familiar music and quietly bury smaller or harder-to-label artists.
 
 ---
 
@@ -299,10 +316,11 @@ Read and complete `model_card.md`:
 
 [**Model Card**](model_card.md)
 
-Write 1 to 2 paragraphs here about what you learned:
+There were multiple moments throughout this project that tought me new concepts I was not aware of. While going over limitations and bias, I learned that even though with the help of Claude I had developed a robust algorithm as demonstrated by my edge cases, the dataset presented a real bias. This shifted my perspective from the complexity of an algorithm to the data and its importance in actually providing a service that can meet a real need. 
 
-- about how recommenders turn data into predictions
-- about where bias or unfairness could show up in systems like this
+AI tools helped me build faster, especially the scoring rule, the genre map, and the experiment scripts. But I still had to check the decisions. I pushed back on using a boolean for acousticness, so we switched to a number target that fit the math. I also caught that a "prefer higher" tie-breaker would slowly bias results toward danceable songs, so we made it symmetric instead. And I verified the math myself, checking that every score stayed between 0 and 1 after the weight-shift test.
 
+What surprised me was how a simple weighted sum can still feel like a real recommendation. There is no machine learning here, just points added up, yet the top 5 lists felt intuitive and the plain-language reasons made it feel smart.
 
+If I extended this, I would grow the dataset and spread it out evenly, add a mood map like the genre map, and mix in collaborative filtering so it can suggest new music instead of only more of the same.
 

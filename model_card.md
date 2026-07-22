@@ -2,73 +2,68 @@
 
 ## 1. Model Name  
 
-Give your model a short, descriptive name.  
-Example: **VibeFinder 1.0**  
+**VibeMatch 1.0**
+
+A content-based music recommender.
 
 ---
 
 ## 2. Intended Use  
 
-Describe what your recommender is designed to do and who it is for. 
-
-Prompts:  
-
-- What kind of recommendations does it generate  
-- What assumptions does it make about the user  
-- Is this for real users or classroom exploration  
+It takes one listener's taste and ranks songs from a small catalog. It returns
+the top 5 songs, each with a short reason. It assumes the listener has one
+favorite genre, one favorite mood, and a target for energy and acousticness. It
+does not learn from what other people play. This is a classroom project for
+learning, not a real app for real users.
 
 ---
 
 ## 3. How the Model Works  
 
-Explain your scoring approach in simple language.  
+Every song has a few traits: its genre, its mood, its energy, and how acoustic
+it is. The listener says what they like. The model compares each song to those
+likes. It gives points for matches. For numbers like energy, closer is better —
+a song right at your target energy gets full points, and points drop as it drifts
+away. For genre, an exact match gets full points, and a close cousin (like pop
+and indie pop) gets half. Some traits count more than others. Mood counts the
+most, then genre, then energy, then acousticness, then tempo. The model adds up
+the points into one score. Then it sorts every song from highest to lowest score
+and shows the top 5.
 
-Prompts:  
-
-- What features of each song are used (genre, energy, mood, etc.)  
-- What user preferences are considered  
-- How does the model turn those into a score  
-- What changes did you make from the starter logic  
-
-Avoid code here. Pretend you are explaining the idea to a friend who does not program.
+The starter code was empty. I built the real scoring rule, added a "genre map" so
+similar genres get partial credit, switched the user's taste to number targets,
+and added a tie-breaker (using valence and danceability) for songs that score the
+same. Tempo is used to keep a steady pace from one song to the next.
 
 ---
 
 ## 4. Data  
 
-Describe the dataset the model uses.  
+The catalog has 20 songs. It covers 17 genres, like pop, lofi, rock, jazz, edm,
+classical, country, metal, and folk. It covers 16 moods, like chill, happy,
+intense, melancholy, and playful. The starter file had 10 songs. I added 10 more
+to make it more diverse.
 
-Prompts:  
-
-- How many songs are in the catalog  
-- What genres or moods are represented  
-- Did you add or remove data  
-- Are there parts of musical taste missing in the dataset  
+A lot of real taste is still missing. There are no lyrics and no language. The
+catalog is tiny, so most genres have only one song. The songs also bunch up at
+low and high energy, with a gap in the middle. There is no data about what real
+people actually listen to.
 
 ---
 
 ## 5. Strengths  
 
-Where does your system seem to work well  
-
-Prompts:  
-
-- User types for which it gives reasonable results  
-- Any patterns you think your scoring captures correctly  
-- Cases where the recommendations matched your intuition  
+It works well for listeners with a clear, single taste. The Happy Pop, Chill
+Lofi, EDM Hype, and Acoustic Folk profiles all got sensible top 5 lists. Opposite
+tastes get opposite songs, which is what you would expect. The genre map is a
+nice touch — it groups close styles, so a lofi fan also sees ambient and jazz.
+The scores make sense too: a song that matches every trait scores near a perfect
+1.0. And every result comes with a plain reason, so you can see why a song was
+picked.
 
 ---
 
 ## 6. Limitations and Bias 
-
-Where the system struggles or behaves unfairly. 
-
-Prompts:  
-
-- Features it does not consider  
-- Genres or moods that are underrepresented  
-- Cases where the system overfits to one preference  
-- Ways the scoring might unintentionally favor some users  
 
 **Weakness discovered: the catalog's uneven distribution creates a filter
 bubble that underserves "middle-ground" and rare-taste users.** Our `songs.csv`
@@ -90,17 +85,6 @@ gives thinner, less relevant results to anyone whose taste sits in the gaps.
 ---
 
 ## 7. Evaluation  
-
-How you checked whether the recommender behaved as expected. 
-
-Prompts:  
-
-- Which user profiles you tested  
-- What you looked for in the recommendations  
-- What surprised you  
-- Any simple tests or comparisons you ran  
-
-No need for numeric metrics unless you created some.
 
 ### Profiles I tested
 
@@ -162,23 +146,22 @@ ignoring a third.
 
 ## 8. Future Work  
 
-Ideas for how you would improve the model next.  
-
-Prompts:  
-
-- Additional features or preferences  
-- Better ways to explain recommendations  
-- Improving diversity among the top results  
-- Handling more complex user tastes  
+There is a lot I would do next. First, add many more songs and spread them out
+evenly, so there is no energy gap. Second, add a "mood map" so close moods (like
+chill and relaxed) get partial credit, the same way genres do. Third, let a user
+pick more than one favorite genre or mood. Fourth, mix in what other people
+listen to (collaborative filtering) so the app can suggest new things, not just
+more of the same. Fifth, add a rule that keeps the top 5 varied, so it is not all
+one genre.
 
 ---
 
-## 9. Personal Reflection  
+## 9. Personal Reflection    
 
-A few sentences about your experience.  
-
-Prompts:  
-
-- What you learned about recommender systems  
-- Something unexpected or interesting you discovered  
-- How this changed the way you think about music recommendation apps  
+I learned that a recommender is really just math on a song's traits. You turn
+taste into numbers, score each song, and sort. The surprising part was how much
+the weights matter. A song can win on genre and energy alone and still get the
+mood wrong, like Gym Hero showing up for a Happy Pop fan. Small choices about
+weights and data quietly shape what you see. Now when a real app suggests a weird
+song, I do not think it is broken. I think about the data and the weights behind
+it.
