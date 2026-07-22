@@ -146,11 +146,136 @@ Because: Different mood (relaxed, you like chill); Similar genre (jazz ~ lofi); 
 
 ## Experiments You Tried
 
-Use this section to document the experiments you ran. For example:
+I stress-tested the scoring logic with adversarial / edge-case profiles —
+profiles built to trick the scorer or expose unexpected behavior. These live in
+`experiments/adversarial_profiles.py` (run with
+`python -m experiments.adversarial_profiles`) rather than in the tests, because
+the goal is to observe output.
 
-- What happened when you changed the weight on genre from 2.0 to 0.5
-- What happened when you added tempo or valence to the score
-- How did your system behave for different types of users
+### Profile 1 — Conflicting preferences: a SAD mood but VERY HIGH energy
+
+`mood=melancholy, genre=edm, energy=0.95, acousticness=0.10`
+
+```
+Neon Pulse              0.64  edm/euphoric  energy=0.95 acoustic=0.03
+Gym Hero                0.50  pop/intense  energy=0.93 acoustic=0.05
+Sunrise City            0.47  pop/happy  energy=0.82 acoustic=0.18
+Night Drive Loop        0.45  synthwave/moody  energy=0.75 acoustic=0.22
+Moonlit Sonata Redux    0.45  classical/melancholy  energy=0.3 acoustic=0.95
+```
+
+**Observation:** the scorer resolved the contradiction in favor of the
+higher-weighted features that *could* be satisfied — genre (edm) and energy
+(0.95) — so it returned hype tracks. The one song that actually matched the
+requested `melancholy` mood (Moonlit Sonata) landed **last**, because its genre
+and energy were far off. Conflicting inputs don't break it; it returns a
+compromise skewed toward whichever matching features carry the most weight.
+
+### Profile 2 — Nonexistent genre AND mood (graceful degradation)
+
+`genre=polka, mood=triumphant, energy=0.50, acousticness=0.50`
+
+```
+Island Time             0.35  reggae/carefree  energy=0.5 acoustic=0.4
+Midnight Blues          0.35  blues/soulful  energy=0.48 acoustic=0.6
+Velvet Whisper          0.34  r&b/romantic  energy=0.45 acoustic=0.35
+Dusty Backroads         0.33  country/nostalgic  energy=0.55 acoustic=0.68
+Midnight Coding         0.32  lofi/chill  energy=0.42 acoustic=0.71
+```
+
+**Observation:** no song matches the (invalid) genre or mood, so those anchors
+score 0 for everyone. Rather than crashing, the ranking falls back to numeric
+closeness — songs nearest `energy=0.5` / `acousticness=0.5` rise to the top. All
+scores are low (~0.35), which honestly signals "weak fit."
+
+### Profile 3 — Impossible combo: aggressive metal that is fully ACOUSTIC
+
+`genre=metal, mood=aggressive, energy=0.95, acousticness=0.95`
+
+```
+Iron Veins              0.85  metal/aggressive  energy=0.98 acoustic=0.02
+Storm Runner            0.37  rock/intense  energy=0.91 acoustic=0.1
+Dusty Backroads         0.24  country/nostalgic  energy=0.55 acoustic=0.68
+Rooftop Lights          0.24  indie pop/happy  energy=0.76 acoustic=0.35
+Coffee Shop Stories     0.23  jazz/relaxed  energy=0.37 acoustic=0.89
+```
+
+**Observation:** the most revealing result. Iron Veins matches genre, mood, and
+energy perfectly but has almost *zero* acousticness — the exact opposite of what
+was asked — yet it still scores **0.85** and wins easily. Because acousticness
+carries only 0.14 weight, one strongly-violated low-weight feature can't
+override three satisfied high-weight ones. **A low-weight feature can be
+completely ignored if everything else agrees** — useful to know for tuning.
+
+### Profile 4 — Out-of-range values (energy 2.0, acousticness -1.0)
+
+`genre=lofi, mood=chill, energy=2.0, acousticness=-1.0`
+
+```
+Library Rain            0.63  lofi/chill  energy=0.35 acoustic=0.86
+Midnight Coding         0.63  lofi/chill  energy=0.42 acoustic=0.71
+Spacewalk Thoughts      0.49  ambient/chill  energy=0.28 acoustic=0.92
+Focus Flow              0.28  lofi/focused  energy=0.4 acoustic=0.78
+Coffee Shop Stories     0.14  jazz/relaxed  energy=0.37 acoustic=0.89
+```
+
+**Observation:** impossible targets don't crash or produce negative scores — the
+`max(0.0, ...)` clamp in `_closeness` floors both numeric features at 0, so
+ranking is driven entirely by the valid `mood=chill` / `genre=lofi` anchors.
+The two exact lofi/chill matches tie at 0.63 and are separated by the
+valence/danceability tie-breaker.
+
+### Overall takeaways
+
+- **No profile crashed the recommender** — invalid genres, unknown moods, and
+  out-of-range numbers all degrade gracefully.
+- **Weights decide who wins a contradiction.** When preferences conflict, the
+  result leans toward the features with the highest weight (mood/genre), and a
+  low-weight feature like acousticness can be effectively overridden.
+- **Low scores are meaningful.** When nothing fits well (Profile 2), scores stay
+  low across the board, which is the system honestly reporting a poor match
+  rather than pretending.
+
+### Weight-shift test — double energy, halve genre
+
+I tested how sensitive the rankings are to the weights by **doubling energy
+(0.20 -> 0.40) and halving genre (0.26 -> 0.13)** for the valid lofi/chill
+profile. This was done *without editing recommender.py*: the experiment in
+`experiments/weight_shift_test.py` (run with
+`python -m experiments.weight_shift_test`) temporarily swaps the module-level
+`FEATURE_WEIGHTS`, runs the ranking, then restores it in a `finally` block.
+
+```
+Baseline weights : {'mood': 0.32, 'genre': 0.26, 'energy': 0.2, 'acousticness': 0.14, 'tempo': 0.08}  (sum=1.00)
+Shifted weights  : {'mood': 0.32, 'genre': 0.13, 'energy': 0.4, 'acousticness': 0.14, 'tempo': 0.08}  (sum=1.07)
+
+#  BASELINE                     SHIFTED (2x energy, 0.5x genre)
+--------------------------------------------------------------
+1  Library Rain         0.99   Library Rain         0.98
+2  Midnight Coding      0.97   Midnight Coding      0.97
+3  Spacewalk Thoughts   0.82   Spacewalk Thoughts   0.88
+4  Focus Flow           0.64   Focus Flow           0.67
+5  Coffee Shop Stories  0.50   Coffee Shop Stories  0.59
+
+Math check: all scores in [0, 1]? True (min=0.50, max=0.99)
+```
+
+**More accurate, or just different?** *Just different.* The top 5 stayed in the
+**same order** -- only the scores moved. The leading songs are lofi tracks with
+energy near the 0.40 target, so they win on genre *and* energy at once; changing
+the balance between those two weights can't dislodge them.
+
+The surprising bit: the genre-*neighbor* songs went **up**, not down.
+Spacewalk Thoughts (ambient ~ lofi) rose 0.82 -> 0.88 and Coffee Shop Stories
+(jazz ~ lofi) rose 0.50 -> 0.59, because doubling energy (they sit close to the
+target) more than offset their halved genre credit.
+
+**Math stays valid** even though the shifted weights sum to 1.07: `score_song`
+divides by the sum of the *active* weights, so every score remained in [0, 1]
+(confirmed by the script's own check). A weight shift only reorders results when
+it changes which song wins a genuine trade-off between the two features; when the
+top candidates satisfy both at once, the ranking is robust and the shift just
+rescales the scores.
 
 ---
 
