@@ -1,0 +1,58 @@
+%% VibeMatch 2.0 -- Agentic Playlist Workflow over the rule-based recommender.
+%% Free-text request -> PLAN -> ACT -> CHECK -> REPAIR -> validated playlist.
+%% Hybrid runtime: offline/deterministic by default; Gemini for PLAN + CHECK when a key is set.
+flowchart TD
+    REQ["Free-text request<br/>e.g. '40-min focus session that winds down,<br/>no repeated artists, at least 3 genres'"]
+
+    subgraph PLAN["1 - PLAN (parse_request)"]
+        direction TB
+        SEL{"GEMINI_API_KEY set<br/>and google-genai installed?"}
+        LLM["llm_plan<br/>Gemini structured output"]
+        RULE["rule_based_plan<br/>keyword / regex parser"]
+        NORM["normalize_plan<br/>clamp + resolve tracks"]
+        SEL -- yes --> LLM
+        SEL -- "no / error (4 fallback nets)" --> RULE
+        LLM -. "any failure" .-> RULE
+        LLM --> NORM
+        RULE --> NORM
+    end
+
+    PLANOBJ["SessionPlan<br/>tracks, energy trajectory,<br/>min_distinct_genres, max_per_artist,<br/>favorite_genre / mood"]
+
+    subgraph ACT["2 - ACT (build_playlist)"]
+        direction TB
+        SCHED["energy_schedule<br/>per-track energy targets"]
+        BAND["filter to energy band<br/>around this track's target"]
+        T1["track 1: recommend_songs(k=1)"]
+        TN["tracks 2..n: score_song(prev_song=...)<br/>** activates tempo pacing **"]
+        SCHED --> BAND --> T1
+        BAND --> TN
+    end
+
+    ENGINE[["recommender.py (UNCHANGED)<br/>score_song / recommend_songs<br/>_tiebreak_score"]]
+
+    subgraph CHECK["3 - CHECK"]
+        direction TB
+        DET["critique (deterministic)<br/>length, energy, trajectory,<br/>distinct genres, artist cap"]
+        QUAL["llm_critique (Gemini, optional)<br/>qualitative 'does it match the vibe?'"]
+    end
+
+    REPAIR["4 - REPAIR (bounded, MAX_REPAIR_ITERS=8)<br/>swap offending tracks, re-check"]
+    OUT["Validated playlist<br/>+ residual violations (honest report)<br/>+ Gemini advisory notes"]
+
+    LOG[("logs/agent.log<br/>plans, tool calls,<br/>checks, repairs, fallbacks")]
+    GUARD["Guardrails: input clamping,<br/>iteration cap, safe top-k fallback,<br/>never raises to the user"]
+
+    REQ --> PLAN --> PLANOBJ --> ACT
+    ACT <--> ENGINE
+    ACT --> CHECK
+    DET --> REPAIR
+    REPAIR <--> ENGINE
+    REPAIR --> QUAL
+    QUAL --> OUT
+    DET -. "track-local violations" .-> REPAIR
+
+    ACT -.-> LOG
+    CHECK -.-> LOG
+    REPAIR -.-> LOG
+    GUARD -.-> OUT

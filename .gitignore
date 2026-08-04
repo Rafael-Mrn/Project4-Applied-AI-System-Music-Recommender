@@ -13,3 +13,9 @@ venv/
 
 # Pytest cache
 .pytest_cache/
+
+# Agent run logs (created at runtime)
+logs/
+
+# Secrets / local env (holds GEMINI_API_KEY for hybrid mode)
+.env

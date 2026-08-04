@@ -19,3 +19,83 @@ id,title,artist,genre,mood,energy,tempo_bpm,valence,danceability,acousticness
 18,Paper Boats,Willow Creek,folk,wistful,0.38,96,0.52,0.42,0.82
 19,Midnight Blues,Deacon Gray,blues,soulful,0.48,74,0.40,0.50,0.60
 20,Groove Machine,Funk Factory,funk,playful,0.80,112,0.85,0.92,0.15
+21,Paper Crowns,Bright Avenue,pop,happy,0.68,116,0.79,0.74,0.22
+22,Slow Parade,Marigold Sky,pop,nostalgic,0.58,104,0.64,0.60,0.30
+23,Electric Smile,Nova Bell,pop,upbeat,0.85,122,0.83,0.81,0.14
+24,Second Wind,The Highlands,pop,hopeful,0.63,110,0.70,0.66,0.28
+25,City Of Glass,Pastel Riot,pop,moody,0.71,108,0.55,0.69,0.20
+26,Ferris Wheel,Lemon Daylight,indie pop,dreamy,0.60,112,0.72,0.63,0.44
+27,Backyard Comet,Fawn & Fable,indie pop,carefree,0.66,120,0.77,0.70,0.38
+28,Static Hearts,Violet Transit,indie pop,melancholy,0.52,98,0.48,0.55,0.50
+29,Sunflower Static,Held Breath,indie pop,happy,0.74,126,0.80,0.76,0.30
+30,Quiet Riot Club,Marble Youth,indie pop,energetic,0.69,118,0.68,0.72,0.26
+31,Chrome Sunset,Retrograde,synthwave,moody,0.64,112,0.52,0.68,0.16
+32,Midnight Arcade,Vector Bloom,synthwave,euphoric,0.78,120,0.66,0.79,0.10
+33,Neon Rainfall,Cassette Ghost,synthwave,dreamy,0.57,108,0.58,0.62,0.24
+34,Overdrive,Pulse Theory,synthwave,intense,0.83,124,0.50,0.74,0.08
+35,Afterglow Drive,Retrograde,synthwave,nostalgic,0.61,106,0.60,0.65,0.18
+36,Voltage Bloom,Kilowatt,edm,euphoric,0.90,126,0.82,0.88,0.04
+37,Pressure Drop,Bass Cadet,edm,intense,0.88,130,0.62,0.85,0.06
+38,Skyline Rush,Lumen,edm,uplifting,0.79,124,0.76,0.80,0.09
+39,Deep End,Aquaphase,edm,moody,0.67,120,0.54,0.72,0.12
+40,Confetti Cannons,Kilowatt,edm,playful,0.84,128,0.86,0.90,0.05
+41,Broken Compass,Ash Republic,rock,intense,0.86,144,0.46,0.62,0.12
+42,Paper Tigers,Grey Harbor,rock,moody,0.70,128,0.44,0.60,0.20
+43,Loud Silence,Ninth Ward,rock,energetic,0.82,138,0.58,0.68,0.15
+44,Slow Fuse,Copper Veins,rock,nostalgic,0.62,116,0.52,0.57,0.30
+45,Hometown Ghosts,Ash Republic,rock,wistful,0.59,112,0.48,0.54,0.34
+46,Fault Line,Iron Cathedral,metal,aggressive,0.95,164,0.28,0.44,0.03
+47,Molten Core,Ashfall,metal,intense,0.92,156,0.34,0.48,0.05
+48,Black Anvil,Grave Tide,metal,dark,0.89,150,0.30,0.46,0.06
+49,Steel Rain,Iron Cathedral,metal,tense,0.87,148,0.32,0.50,0.08
+50,Study Window,Dust & Static,lofi,focused,0.44,82,0.58,0.60,0.75
+51,Rainy Tuesday,Cassette Bloom,lofi,chill,0.38,76,0.55,0.56,0.83
+52,Warm Static,Held Note,lofi,relaxed,0.41,80,0.62,0.58,0.79
+53,Late Shift,Dust & Static,lofi,moody,0.47,84,0.50,0.54,0.70
+54,Slow Sunday,Paper Lanterns,lofi,serene,0.33,72,0.64,0.52,0.88
+55,Glacier Drift,Aurora Field,ambient,serene,0.24,58,0.60,0.36,0.94
+56,Tidal Bloom,Orbit Bloom,ambient,dreamy,0.31,62,0.62,0.40,0.90
+57,Northern Hum,Still Waters,ambient,contemplative,0.27,60,0.54,0.34,0.93
+58,Cloud Atlas,Aurora Field,ambient,calm,0.35,64,0.58,0.42,0.87
+59,Autumn Nocturne,Aria Vale,classical,melancholy,0.32,68,0.38,0.24,0.94
+60,Morning Prelude,Cello & Co,classical,hopeful,0.40,72,0.55,0.30,0.90
+61,String Theory,Quartet Nine,classical,contemplative,0.36,70,0.44,0.26,0.92
+62,Fanfare,Cello & Co,classical,triumphant,0.58,96,0.66,0.38,0.80
+63,Blue Corner,Slow Stereo,jazz,relaxed,0.42,92,0.68,0.56,0.84
+64,Midnight Brass,Velvet Room,jazz,soulful,0.55,104,0.60,0.62,0.66
+65,Smoke & Keys,Nightcap Trio,jazz,moody,0.49,88,0.52,0.58,0.78
+66,Uptown Swing,Brass Alley,jazz,playful,0.66,120,0.74,0.72,0.55
+67,After Hours,Velvet Room,jazz,romantic,0.46,86,0.64,0.60,0.72
+68,Delta Dust,Deacon Gray,blues,soulful,0.52,80,0.42,0.52,0.62
+69,Crossroad Lament,Muddy Fields,blues,melancholy,0.45,76,0.38,0.48,0.68
+70,Whiskey Sunset,Ruby Slide,blues,nostalgic,0.57,90,0.50,0.56,0.58
+71,Steel String Blues,Muddy Fields,blues,soulful,0.60,96,0.46,0.60,0.54
+72,Cedar & Smoke,Willow Creek,folk,wistful,0.40,94,0.50,0.44,0.80
+73,Harvest Moon Road,Field & Fern,folk,nostalgic,0.56,102,0.60,0.52,0.72
+74,Little Lantern,Hollow Pines,folk,hopeful,0.48,98,0.62,0.48,0.78
+75,River Hymn,Field & Fern,folk,serene,0.36,88,0.55,0.40,0.85
+76,Morning Chores,Barn Owl,folk,contemplative,0.63,108,0.52,0.50,0.66
+77,Front Porch Light,Hollow Pines,country,nostalgic,0.58,104,0.64,0.58,0.62
+78,Two Lane Heart,Red Clay,country,wistful,0.54,100,0.56,0.54,0.66
+79,Boot Stomp,Copperline,country,playful,0.72,120,0.75,0.74,0.40
+80,Wide Open Sky,Red Clay,country,hopeful,0.66,112,0.70,0.62,0.50
+81,Last Call Waltz,Barn Owl,country,melancholy,0.44,92,0.45,0.46,0.70
+82,Slow Burn,Sable Moon,r&b,romantic,0.50,88,0.66,0.66,0.38
+83,Velvet Hours,Indigo Soul,r&b,soulful,0.56,96,0.62,0.70,0.42
+84,Late Text,Cocoa Lane,r&b,moody,0.61,100,0.54,0.72,0.30
+85,Gold Chain,Indigo Soul,r&b,confident,0.69,104,0.68,0.80,0.20
+86,Honey Slow,Cocoa Lane,r&b,dreamy,0.47,84,0.60,0.64,0.46
+87,Concrete Bloom,Cypher Lane,hip hop,confident,0.70,92,0.64,0.84,0.14
+88,Block Party,Loud Corner,hip hop,playful,0.78,98,0.80,0.88,0.10
+89,Night Ledger,Ink & Echo,hip hop,moody,0.62,88,0.50,0.76,0.18
+90,Come Up,Loud Corner,hip hop,energetic,0.75,100,0.72,0.86,0.12
+91,Old Notebooks,Ink & Echo,hip hop,nostalgic,0.60,90,0.58,0.74,0.24
+92,Butter Groove,Funk Factory,funk,playful,0.76,110,0.82,0.90,0.16
+93,Disco Fever,Glitter Bus,funk,euphoric,0.83,118,0.86,0.92,0.10
+94,Slick Ride,Pocket Change,funk,confident,0.71,108,0.74,0.85,0.18
+95,Midnight Strut,Glitter Bus,funk,groovy,0.68,106,0.70,0.83,0.22
+96,Sunday Groove,Pocket Change,funk,relaxed,0.60,100,0.66,0.76,0.30
+97,Palm Shade,Coral Sound,reggae,carefree,0.52,90,0.76,0.70,0.42
+98,Riddim Tide,Kingston Row,reggae,relaxed,0.48,86,0.72,0.66,0.48
+99,Sunlit Dub,Green Harbor,reggae,chill,0.55,94,0.68,0.68,0.44
+100,Easy Skank,Kingston Row,reggae,playful,0.64,102,0.78,0.74,0.36
