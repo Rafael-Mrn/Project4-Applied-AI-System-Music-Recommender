@@ -33,7 +33,10 @@ from src import recommender  # for the internal _tiebreak_score reuse
 # --- Constants ---------------------------------------------------------------
 AVG_TRACK_MIN = 3.5               # no length column in the CSV; documented assumption
 MAX_REPAIR_ITERS = 8              # guardrail: bounded self-correction loop
-PLAN_MODEL = "gemini-2.5-flash"   # fast/cheap; swap to gemini-2.5-pro for higher quality
+# Model for the Gemini PLAN + CHECK steps. Overridable via the GEMINI_MODEL env var
+# (or a line in .env) so you can switch models without editing code. Read at call time
+# (see _plan_model) so a value in .env -- loaded after import -- is still respected.
+DEFAULT_PLAN_MODEL = "gemini-flash-latest"
 DEFAULT_ENERGY_TOLERANCE = 0.12
 NO_ARTIST_CAP = 999               # sentinel "no cap" (clamped to num_tracks in normalize)
 TRAJECTORIES = ("descending", "ascending", "steady")
@@ -339,6 +342,11 @@ def active_mode() -> str:
     return "hybrid (Gemini)" if _get_gemini_client() is not None else "offline"
 
 
+def _plan_model() -> str:
+    """Resolve the Gemini model name at call time (respects GEMINI_MODEL from .env)."""
+    return os.getenv("GEMINI_MODEL", DEFAULT_PLAN_MODEL)
+
+
 def llm_plan(request: str, songs: List[Dict], client) -> SessionPlan:
     """PLAN via Gemini structured output. Raises on failure so callers can fall back."""
     from pydantic import BaseModel  # bundled with google-genai
@@ -346,9 +354,11 @@ def llm_plan(request: str, songs: List[Dict], client) -> SessionPlan:
     genres = sorted({s["genre"] for s in songs})
     moods = sorted({s["mood"] for s in songs})
 
+    # All fields required and simply-typed: Gemini's structured output rejects
+    # Optional/nullable/defaulted fields with a 400. Use 0 for "unspecified minutes".
     class SessionPlanLLM(BaseModel):
         num_tracks: int
-        target_minutes: Optional[float] = None
+        target_minutes: float          # 0 => unspecified
         energy_trajectory: str
         start_energy: float
         end_energy: float
@@ -356,7 +366,7 @@ def llm_plan(request: str, songs: List[Dict], client) -> SessionPlan:
         max_per_artist: int
         favorite_genre: str
         favorite_mood: str
-        target_acousticness: float = 0.5
+        target_acousticness: float
 
     prompt = (
         "You convert a listener's free-text playlist request into a structured session plan.\n"
@@ -370,10 +380,11 @@ def llm_plan(request: str, songs: List[Dict], client) -> SessionPlan:
         "- If duration is given, set target_minutes and estimate num_tracks (~3.5 min/track).\n"
         "- 'no repeated artists' => max_per_artist = 1; otherwise a sensible small cap.\n"
         "- favorite_genre/favorite_mood must be chosen from the available lists.\n"
-        "- min_distinct_genres from phrases like 'at least 3 genres' (default 1)."
+        "- min_distinct_genres from phrases like 'at least 3 genres' (default 1).\n"
+        "- If no duration is given, set target_minutes to 0."
     )
     resp = client.models.generate_content(
-        model=PLAN_MODEL,
+        model=_plan_model(),
         contents=prompt,
         config={"response_mime_type": "application/json", "response_schema": SessionPlanLLM},
     )
@@ -381,9 +392,10 @@ def llm_plan(request: str, songs: List[Dict], client) -> SessionPlan:
     if parsed is None:
         raise ValueError("Gemini returned no parsed plan")
 
+    minutes = float(parsed.target_minutes) if parsed.target_minutes and parsed.target_minutes > 0 else None
     plan = SessionPlan(
         num_tracks=int(parsed.num_tracks),
-        target_minutes=parsed.target_minutes,
+        target_minutes=minutes,
         energy_trajectory=str(parsed.energy_trajectory),
         start_energy=float(parsed.start_energy),
         end_energy=float(parsed.end_energy),
@@ -420,7 +432,7 @@ def llm_critique(plan: SessionPlan, playlist: List[PlaylistItem], client) -> Lis
         "List concise, concrete issues (empty list if it's good). Set overall_ok accordingly."
     )
     resp = client.models.generate_content(
-        model=PLAN_MODEL,
+        model=_plan_model(),
         contents=prompt,
         config={"response_mime_type": "application/json", "response_schema": Critique},
     )
@@ -439,8 +451,8 @@ def _auto_plan(request: str, songs: List[Dict]) -> SessionPlan:
             logger.info("PLAN via Gemini")
             return plan
         except Exception as exc:  # noqa: BLE001 - any failure => offline parser
-            logger.warning("Gemini PLAN failed (%s); falling back to rule-based parser.",
-                           type(exc).__name__)
+            logger.warning("Gemini PLAN failed (%s: %s); falling back to rule-based parser.",
+                           type(exc).__name__, exc)
     logger.info("PLAN via rule-based parser")
     return rule_based_plan(request, songs)
 
@@ -453,8 +465,8 @@ def _auto_critique(plan: SessionPlan, playlist: List[PlaylistItem]) -> List[Viol
     try:
         return llm_critique(plan, playlist, client)
     except Exception as exc:  # noqa: BLE001
-        logger.warning("Gemini CHECK failed (%s); skipping qualitative critique.",
-                       type(exc).__name__)
+        logger.warning("Gemini CHECK failed (%s: %s); skipping qualitative critique.",
+                       type(exc).__name__, exc)
         return []
 
 
