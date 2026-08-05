@@ -1,49 +1,85 @@
 %% VibeMatch 2.0 -- Agentic Playlist Workflow over the rule-based recommender.
 %% Free-text request -> PLAN -> ACT -> CHECK -> REPAIR -> validated playlist.
 %% Hybrid runtime: offline/deterministic by default; Gemini for PLAN + CHECK when a key is set.
+%% Human review and automated testing are first-class components, not afterthoughts.
 flowchart TD
-    REQ["Free-text request<br/>e.g. '40-min focus session that winds down,<br/>no repeated artists, at least 3 genres'"]
+    %% ---------- INPUT ----------
+    subgraph IN["INPUT (human)"]
+        direction TB
+        UI["Streamlit UI - app.py<br/>mode toggle, request box, examples"]
+        CLI["CLI - src/agent_cli.py<br/>--tracks / --minutes / --verbose"]
+        REQ["Free-text request<br/>e.g. '40-min focus session that winds down,<br/>no repeated artists, at least 3 genres'"]
+        UI --> REQ
+        CLI --> REQ
+    end
 
+    %% ---------- RETRIEVAL ----------
+    CAT[("data/songs.csv<br/>100 songs x 17 genres x 28 moods")]
+    LOAD["load_songs + catalog_genres / catalog_moods<br/>the retrievable universe; genre & mood<br/>vocabularies are injected into the LLM prompt"]
+    CAT --> LOAD
+
+    %% ---------- 1. PLAN ----------
     subgraph PLAN["1 - PLAN (parse_request)"]
         direction TB
         SEL{"GEMINI_API_KEY set<br/>and google-genai installed?"}
-        LLM["llm_plan<br/>Gemini structured output"]
-        RULE["rule_based_plan<br/>keyword / regex parser"]
-        NORM["normalize_plan<br/>clamp + resolve tracks"]
+        LLM["llm_plan<br/>Gemini structured output (Pydantic schema)"]
+        RULE["rule_based_plan<br/>keyword / regex parser (deterministic)"]
+        NORM["normalize_plan<br/>clamp ranges, resolve track count,<br/>enforce trajectory direction"]
         SEL -- yes --> LLM
-        SEL -- "no / error (4 fallback nets)" --> RULE
-        LLM -. "any failure" .-> RULE
+        SEL -- "no key / no SDK" --> RULE
+        LLM -. "any failure (fallback net)" .-> RULE
         LLM --> NORM
         RULE --> NORM
     end
 
-    PLANOBJ["SessionPlan<br/>tracks, energy trajectory,<br/>min_distinct_genres, max_per_artist,<br/>favorite_genre / mood"]
+    PLANOBJ["SessionPlan<br/>num_tracks, energy trajectory + start/end,<br/>min_distinct_genres, max_per_artist,<br/>favorite_genre / mood, energy_tolerance"]
 
+    %% ---------- 2. ACT ----------
     subgraph ACT["2 - ACT (build_playlist)"]
         direction TB
         SCHED["energy_schedule<br/>per-track energy targets"]
-        BAND["filter to energy band<br/>around this track's target"]
+        BAND["filter pool to the energy band<br/>+ drop used ids / over-cap artists"]
         T1["track 1: recommend_songs(k=1)"]
         TN["tracks 2..n: score_song(prev_song=...)<br/>** activates tempo pacing **"]
         SCHED --> BAND --> T1
         BAND --> TN
     end
 
-    ENGINE[["recommender.py (UNCHANGED)<br/>score_song / recommend_songs<br/>_tiebreak_score"]]
+    ENGINE[["RETRIEVER / SCORER - recommender.py (UNCHANGED)<br/>score_song / recommend_songs / _tiebreak_score<br/>weighted closeness: mood .32 genre .26 energy .20<br/>acousticness .14 tempo .08"]]
 
-    subgraph CHECK["3 - CHECK"]
+    %% ---------- 3. CHECK ----------
+    subgraph CHECK["3 - CHECK (evaluator)"]
         direction TB
-        DET["critique (deterministic)<br/>length, energy, trajectory,<br/>distinct genres, artist cap"]
-        QUAL["llm_critique (Gemini, optional)<br/>flags clashing tracks +<br/>fix directive (replace / change mood / genre)"]
+        DET["critique - DETERMINISTIC<br/>length, per-track energy, trajectory,<br/>distinct genres, artist cap"]
+        QUAL["llm_critique - QUALITATIVE (Gemini, optional)<br/>flags clashing tracks + fix directive<br/>(replace / change_mood / change_genre)"]
     end
 
-    REPAIR["4 - REPAIR (bounded, MAX_REPAIR_ITERS=8)<br/>swap offending tracks via the recommender,<br/>re-check. Acts on deterministic AND<br/>Gemini-directed fixes."]
-    OUT["Validated playlist<br/>+ residual violations (honest report)<br/>+ Gemini notes (marked when a fix was applied)"]
+    REPAIR["4 - REPAIR (bounded, MAX_REPAIR_ITERS=8)<br/>re-pick offending tracks THROUGH the recommender<br/>(the LLM never names a song, so it cannot hallucinate one).<br/>Acts on deterministic AND Gemini-directed fixes."]
 
-    LOG[("logs/agent.log<br/>plans, tool calls,<br/>checks, repairs, fallbacks")]
-    GUARD["Guardrails: input clamping,<br/>iteration cap, safe top-k fallback,<br/>never raises to the user"]
+    OUT["OUTPUT: validated playlist<br/>+ per-track 'because' explanation<br/>+ residual violations (honest report)<br/>+ Gemini notes (marked when a fix was applied)"]
 
-    REQ --> PLAN --> PLANOBJ --> ACT
+    %% ---------- HUMAN + TEST OVERSIGHT ----------
+    subgraph HUMAN["HUMAN-IN-THE-LOOP (checking the AI)"]
+        direction TB
+        REVIEW["Reviewer reads the playlist, the energy-flow chart<br/>(scheduled target vs actual), the unmet-constraint chips<br/>and the AI critique notes in the UI"]
+        EDIT["Profile editor: user overrides the inferred plan<br/>and rebuilds -- the edited SessionPlan is pinned<br/>as the PLAN step, overriding the LLM"]
+        REVIEW --> EDIT
+    end
+
+    subgraph TEST["AUTOMATED TESTING / EVAL (offline, no network)"]
+        direction TB
+        PYT["pytest - 15 tests<br/>tests/test_agent.py (11) + test_recommender.py (4)<br/>injected planner/critic stubs; keys unset by fixture"]
+        EXP["experiments/<br/>adversarial_profiles.py, weight_shift_test.py"]
+    end
+
+    LOG[("logs/agent.log + UI log pane<br/>plan, every pick, checks,<br/>repairs, fallbacks, warnings")]
+    GUARD["GUARDRAILS<br/>input clamping - iteration cap - energy band -<br/>lazy SDK import - safe top-k fallback -<br/>never raises to the user"]
+
+    %% ---------- FLOW ----------
+    REQ --> PLAN
+    LOAD --> PLAN
+    PLAN --> PLANOBJ --> ACT
+    LOAD --> ACT
     ACT <--> ENGINE
     ACT --> CHECK
     REPAIR <--> ENGINE
@@ -52,7 +88,17 @@ flowchart TD
     QUAL -. "track-targeted fixes" .-> REPAIR
     REPAIR --> OUT
 
+    OUT --> REVIEW
+    EDIT -- "corrected plan, rebuild" --> PLAN
+
+    PYT -. "asserts on" .-> PLAN
+    PYT -. "asserts on" .-> ACT
+    PYT -. "asserts on" .-> CHECK
+    PYT -. "asserts termination" .-> REPAIR
+    EXP -. "stress-tests" .-> ENGINE
+
     ACT -.-> LOG
     CHECK -.-> LOG
     REPAIR -.-> LOG
+    LOG -.-> REVIEW
     GUARD -.-> OUT

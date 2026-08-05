@@ -7,5 +7,7 @@ pytest>=8,<9
 google-genai>=1.0
 python-dotenv>=1,<2
 
-# NOTE: `streamlit` is intentionally not listed yet -- it is added back in the
-# follow-on Streamlit UI phase. `pandas` was removed (never imported).
+# UI: the Streamlit front-end (app.py). Not needed for the CLI, the agent, or tests.
+streamlit>=1.40
+
+# NOTE: `pandas` is not listed -- app.py never imports it; Streamlit pulls in its own.
