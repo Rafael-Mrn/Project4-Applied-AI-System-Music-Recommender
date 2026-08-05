@@ -34,11 +34,11 @@ flowchart TD
     subgraph CHECK["3 - CHECK"]
         direction TB
         DET["critique (deterministic)<br/>length, energy, trajectory,<br/>distinct genres, artist cap"]
-        QUAL["llm_critique (Gemini, optional)<br/>qualitative 'does it match the vibe?'"]
+        QUAL["llm_critique (Gemini, optional)<br/>flags clashing tracks +<br/>fix directive (replace / change mood / genre)"]
     end
 
-    REPAIR["4 - REPAIR (bounded, MAX_REPAIR_ITERS=8)<br/>swap offending tracks, re-check"]
-    OUT["Validated playlist<br/>+ residual violations (honest report)<br/>+ Gemini advisory notes"]
+    REPAIR["4 - REPAIR (bounded, MAX_REPAIR_ITERS=8)<br/>swap offending tracks via the recommender,<br/>re-check. Acts on deterministic AND<br/>Gemini-directed fixes."]
+    OUT["Validated playlist<br/>+ residual violations (honest report)<br/>+ Gemini notes (marked when a fix was applied)"]
 
     LOG[("logs/agent.log<br/>plans, tool calls,<br/>checks, repairs, fallbacks")]
     GUARD["Guardrails: input clamping,<br/>iteration cap, safe top-k fallback,<br/>never raises to the user"]
@@ -46,11 +46,11 @@ flowchart TD
     REQ --> PLAN --> PLANOBJ --> ACT
     ACT <--> ENGINE
     ACT --> CHECK
-    DET --> REPAIR
     REPAIR <--> ENGINE
-    REPAIR --> QUAL
-    QUAL --> OUT
     DET -. "track-local violations" .-> REPAIR
+    REPAIR --> QUAL
+    QUAL -. "track-targeted fixes" .-> REPAIR
+    REPAIR --> OUT
 
     ACT -.-> LOG
     CHECK -.-> LOG

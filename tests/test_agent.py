@@ -168,3 +168,26 @@ def test_injected_critic_surfaces_notes(songs):
 
     result = run_agent("wind down set, 5 songs", csv_path=CSV, critic=stub_critic)
     assert any(n.kind == "llm_critique" for n in result.notes)
+
+
+# 11. An ACTIONABLE critic (track_index + hint) drives a real REPAIR swap.
+def test_llm_critic_drives_a_repair(songs):
+    from src.agent import Violation
+
+    def plan_stub(request, catalog):
+        return _plan(catalog, num_tracks=5, energy_trajectory="steady",
+                     start_energy=0.5, end_energy=0.5, favorite_genre="pop",
+                     favorite_mood="happy", min_distinct_genres=1, max_per_artist=99)
+
+    base = run_agent("x", csv_path=CSV, planner=plan_stub)  # no critic
+
+    def critic(plan, playlist):
+        return [Violation("llm_critique", "track 2 clashes",
+                          track_index=1, hint="replace")]
+
+    changed = run_agent("x", csv_path=CSV, planner=plan_stub, critic=critic)
+
+    # The LLM directive caused track 2 to be swapped for a different song.
+    assert base.playlist[1].song["id"] != changed.playlist[1].song["id"]
+    # And the note records that a fix was applied.
+    assert any("fixed" in n.detail for n in changed.notes)

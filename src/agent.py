@@ -87,6 +87,7 @@ class Violation:
     kind: str                      # "length"|"energy"|"trajectory"|"genres"|"artist"|"llm_critique"|"fallback"
     detail: str
     track_index: Optional[int] = None   # None => global / advisory (not auto-repairable)
+    hint: Optional[str] = None          # LLM fix directive: "replace"|"change_mood"|"change_genre"
 
 
 @dataclass
@@ -410,12 +411,22 @@ def llm_plan(request: str, songs: List[Dict], client) -> SessionPlan:
 
 
 def llm_critique(plan: SessionPlan, playlist: List[PlaylistItem], client) -> List[Violation]:
-    """Qualitative CHECK via Gemini. Returns advisory Violations. Raises on failure."""
+    """Qualitative CHECK via Gemini. Returns actionable, track-targeted Violations.
+
+    Each issue names a 1-based track and a fix directive so REPAIR can act on it.
+    Raises on failure so callers can fall back to deterministic-only behavior.
+    """
     from pydantic import BaseModel
+
+    # All-required, simply-typed schema (avoids structured-output 400s).
+    class CritiqueIssue(BaseModel):
+        track_number: int          # 1-based; 0 => not track-specific
+        problem: str
+        fix: str                   # replace | change_mood | change_genre | none
 
     class Critique(BaseModel):
         overall_ok: bool
-        issues: List[str]
+        issues: List[CritiqueIssue]
 
     tracklist = "\n".join(
         f"{i + 1}. {it.song['title']} - {it.song['artist']} "
@@ -428,8 +439,14 @@ def llm_critique(plan: SessionPlan, playlist: List[PlaylistItem], client) -> Lis
         f"Intended energy trajectory: {plan.energy_trajectory} "
         f"({plan.start_energy:.2f} -> {plan.end_energy:.2f}).\n\n"
         f"Playlist:\n{tracklist}\n\n"
-        "Does this playlist genuinely match the requested vibe and flow? "
-        "List concise, concrete issues (empty list if it's good). Set overall_ok accordingly."
+        "Identify tracks that clash with the requested vibe or flow. For each, give the\n"
+        "1-based track_number and a fix directive:\n"
+        "  - 'replace'      : swap this track for a better-fitting song\n"
+        "  - 'change_mood'  : the mood clashes; pick a song with a different mood\n"
+        "  - 'change_genre' : the genre clashes; pick a song with a different genre\n"
+        "  - 'none'         : minor note only, no change needed\n"
+        "If the playlist is good, set overall_ok=true and issues=[]. Be selective -- flag\n"
+        "only genuine clashes, at most 3."
     )
     resp = client.models.generate_content(
         model=_plan_model(),
@@ -439,7 +456,14 @@ def llm_critique(plan: SessionPlan, playlist: List[PlaylistItem], client) -> Lis
     parsed = getattr(resp, "parsed", None)
     if parsed is None:
         raise ValueError("Gemini returned no critique")
-    return [Violation("llm_critique", issue) for issue in (parsed.issues or [])]
+
+    out: List[Violation] = []
+    for issue in (parsed.issues or []):
+        idx = int(issue.track_number) - 1
+        track_index = idx if 0 <= idx < len(playlist) else None
+        fix = issue.fix if issue.fix in ("replace", "change_mood", "change_genre") else None
+        out.append(Violation("llm_critique", issue.problem, track_index=track_index, hint=fix))
+    return out
 
 
 def _auto_plan(request: str, songs: List[Dict]) -> SessionPlan:
@@ -659,6 +683,54 @@ def repair(plan: SessionPlan, playlist: List[PlaylistItem], songs: List[Dict],
     return playlist, residual
 
 
+# --- Gemini-directed REPAIR --------------------------------------------------
+def apply_llm_fixes(plan: SessionPlan, playlist: List[PlaylistItem], songs: List[Dict],
+                    issues: List[Violation]) -> List[PlaylistItem]:
+    """Apply Gemini's track-targeted fixes by re-picking via the recommender.
+
+    The LLM decides WHICH track and the direction; the recommender still chooses the
+    actual replacement (no hallucinated songs). Swaps stay within the scheduled energy
+    band so an LLM fix cannot fight the trajectory the deterministic pass just satisfied.
+    """
+    schedule = energy_schedule(plan)
+    for v in issues:
+        i = v.track_index
+        if i is None or not (0 <= i < len(playlist)):
+            continue
+        old = playlist[i].song
+        tgt = schedule[i] if i < len(schedule) else schedule[-1]
+        prefs = plan.user_prefs_at(tgt)
+        prev = playlist[i - 1].song if i > 0 else None
+
+        # Exclude every currently-used song (incl. this slot) so we pick a fresh track.
+        used = {it.song["id"] for it in playlist}
+        counts: Dict[str, int] = {}
+        for j, it in enumerate(playlist):
+            if j != i:
+                counts[it.song["artist"]] = counts.get(it.song["artist"], 0) + 1
+        over_cap = {a for a, c in counts.items() if c >= plan.max_per_artist}
+        pool = [s for s in songs if s["id"] not in used and s["artist"] not in over_cap]
+
+        # Keep the fix within the scheduled energy band, then honor the direction.
+        band = [s for s in pool if abs(s["energy"] - tgt) <= plan.energy_tolerance]
+        pool = band or pool
+        if v.hint == "change_genre":
+            pool = [s for s in pool if s["genre"] != old["genre"]] or pool
+        elif v.hint == "change_mood":
+            pool = [s for s in pool if s["mood"] != old["mood"]] or pool
+
+        if not pool:
+            continue
+        cand, score, reasons = _ranked_candidates(prefs, pool, prev)[0]
+        if cand["id"] == old["id"]:
+            continue
+        logger.info("REPAIR (Gemini): track %d '%s' -> '%s' (%s)",
+                    i + 1, old["title"], cand["title"], v.hint)
+        playlist[i] = PlaylistItem(cand, score, "; ".join(reasons), tgt)
+        v.detail = f"{v.detail} [fixed: swapped to {cand['title']}]"
+    return playlist
+
+
 # --- Orchestration -----------------------------------------------------------
 def run_agent(request: str, csv_path: str = "data/songs.csv", *,
               planner: Optional[Callable[[str, List[Dict]], SessionPlan]] = None,
@@ -690,10 +762,17 @@ def run_agent(request: str, csv_path: str = "data/songs.csv", *,
         logger.info("CHECK: %d deterministic violation(s) before repair.", len(det))
         playlist, residual = repair(plan, playlist, songs)
 
-        # CHECK (qualitative / Gemini) on the final playlist -- advisory
+        # CHECK (qualitative / Gemini) -> drives a further REPAIR pass.
         notes = critic(plan, playlist) if critic is not None else _auto_critique(plan, playlist)
         for n in notes:
-            logger.info("CHECK (Gemini): %s", n.detail)
+            loc = f" [track {n.track_index + 1}, fix={n.hint}]" if n.track_index is not None else ""
+            logger.info("CHECK (Gemini): %s%s", n.detail, loc)
+
+        actionable = [n for n in notes if n.track_index is not None and n.hint]
+        if actionable:
+            logger.info("REPAIR (Gemini): applying %d LLM-directed fix(es).", len(actionable))
+            playlist = apply_llm_fixes(plan, playlist, songs, actionable)
+            playlist, residual = repair(plan, playlist, songs)  # protect hard constraints
 
         return AgentResult(plan=plan, playlist=playlist, violations=residual,
                            notes=notes, mode=mode, fell_back=False)
